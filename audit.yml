@@ -1,0 +1,44 @@
+name: GitHub Hunter audit (manual)
+
+on:
+  workflow_dispatch:   # run from the Actions tab: this is your /audit_system
+
+concurrency:
+  group: github-hunter-db
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Offline tests
+        run: python -m unittest discover -s tests
+      - name: Audit database, secrets presence and configuration
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AI_BASE_URL: ${{ secrets.AI_BASE_URL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+        run: python -m hunter audit
+      - name: Commit audit report
+        if: always()
+        run: |
+          git config user.name "github-hunter-bot"
+          git config user.email "github-hunter-bot@users.noreply.github.com"
+          git add reports
+          if git diff --cached --quiet; then
+            echo "No audit changes."
+          else
+            git commit -m "audit: $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase
+            git push
+          fi

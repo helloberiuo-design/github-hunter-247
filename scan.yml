@@ -1,0 +1,63 @@
+name: GitHub Hunter scan (every 2 hours)
+
+on:
+  schedule:
+    # Every 2 hours. GitHub uses UTC and may delay scheduled runs under load.
+    - cron: "17 */2 * * *"
+  workflow_dispatch:   # manual "Run workflow" button (this is your /scan_now)
+
+concurrency:
+  group: github-hunter-db    # one writer at a time; scan, daily and weekly share this group
+  cancel-in-progress: false
+
+permissions:
+  contents: write            # needed to commit data/ and reports/ back to the repo
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pull latest database
+        run: git pull --rebase --autostash || true
+
+      - name: Unit tests (offline)
+        run: python -m unittest discover -s tests
+
+      - name: Scan GitHub and notify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}          # built-in token, no PAT needed
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m hunter scan
+
+      - name: Commit database and reports
+        if: always()   # also commit failure state after a failed scan
+        run: |
+          git config user.name "github-hunter-bot"
+          git config user.email "github-hunter-bot@users.noreply.github.com"
+          git add data reports
+          if git diff --cached --quiet; then
+            echo "No database changes."
+          else
+            git commit -m "scan: $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hunter-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 14
+          if-no-files-found: ignore
