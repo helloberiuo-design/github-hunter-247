@@ -1,0 +1,31 @@
+{
+  "project": "GITHUB HUNTER 2.1",
+  "min_stars": 0,
+  "max_search_results_per_query": 50,
+  "search_pages_per_query": 2,
+  "max_search_calls_per_run": 150,
+  "search_sleep_seconds": 2.2,
+  "max_new_analyses_per_run": 20,
+  "max_detail_files": 6,
+  "refresh_days": 7,
+  "readme_max_chars": 60000,
+  "alert_thresholds": {
+    "verified_free": 75,
+    "restricted": null,
+    "partially_paid": null,
+    "unverified": null,
+    "paid": null
+  },
+  "hidden_gem_min_score": 70,
+  "hidden_gem_max_stars": 500,
+  "max_notifications_per_run": 5,
+  "history_limit": 60,
+  "ai": {
+    "enabled": false,
+    "base_url_env": "AI_BASE_URL",
+    "api_key_env": "AI_API_KEY",
+    "model_env": "AI_MODEL",
+    "timeout_seconds": 30,
+    "max_input_chars": 6000
+  }
+}
